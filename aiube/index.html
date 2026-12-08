@@ -221,7 +221,7 @@ async function start(){
   if(!tapOnly && !camOK){
     show('loading');
     try{ await initFace(); }
-    catch(e){ tapOnly=true; alertBox('カメラが つかえなかったので ボタンで あそびます'); await wait(1600); }
+    catch(e){ tapOnly=true; alertBox('カメラが つかえなかったので ボタンで あそびます（理由：'+(e&&e.name||'不明')+'）'); await wait(3500); }
   }
   buildSong(); score=0; combo=0; maxCombo=0; pops=[];
   t0 = ac.currentTime + .4; nextSched=t0; schedBeat=0; playing=true;
