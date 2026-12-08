@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>あいうべリズム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--sea:#0b3d63;--sun:#ffd23f;--pink:#ff6b8b;--ink:#13263a;--paper:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--sea);color:var(--paper);font-family:"M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden;touch-action:manipulation}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;min-height:48px}
+#stage{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+video{display:none}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));text-align:center;background:radial-gradient(circle at 50% 30%,#1a6aa5,var(--sea) 70%)}
+.hide{display:none!important}
+h1{font-size:clamp(36px,11vw,64px);font-weight:800;margin:0;line-height:1.05;color:var(--sun);text-shadow:0 4px 0 #c2410c}
+.sub{margin:0;font-size:17px;opacity:.9}
+.big{background:var(--sun);color:var(--ink);font-weight:800;font-size:24px;padding:14px 44px;box-shadow:0 6px 0 #c2410c}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #c2410c}
+.small{background:rgba(255,255,255,.16);color:#fff;font-size:16px;padding:10px 22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.seg button{background:rgba(255,255,255,.14);color:#fff;padding:8px 18px;font-size:16px}
+.seg button.on{background:#fff;color:var(--ink);font-weight:800}
+#critters{width:min(360px,90vw);height:110px}
+.note{font-size:13px;opacity:.7;max-width:340px;margin:0}
+#hud{position:absolute;left:0;right:0;top:calc(8px + env(safe-area-inset-top));display:flex;justify-content:space-between;padding:0 14px;font-weight:800;font-size:18px;pointer-events:none;text-shadow:0 2px 4px rgba(0,0,0,.5)}
+#taps{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;padding:0 10px}
+#taps button{flex:1;max-width:90px;font-size:24px;font-weight:800;color:var(--ink);background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+#dbg{position:absolute;left:10px;bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(0,0,0,.6);border-radius:12px;padding:8px 10px;font-size:13px;width:190px;pointer-events:none}
+#dbg .b{height:8px;background:rgba(255,255,255,.2);border-radius:4px;margin:2px 0 6px}
+#dbg .b i{display:block;height:100%;background:var(--sun);border-radius:4px}
+#zukan .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(420px,92vw);max-height:60vh;overflow-y:auto}
+.card{background:rgba(255,255,255,.12);border-radius:18px;padding:10px 8px}
+.card svg{width:100%;height:84px}
+.card b{display:block;font-size:17px}
+.card span{font-size:13px;opacity:.8}
+.card.lock{opacity:.45}
+#result h2{font-size:34px;margin:0;color:var(--sun)}
+#stars{font-size:44px;letter-spacing:6px;color:var(--sun)}
+#newfriend{font-size:20px;font-weight:800;color:#fff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="vid" playsinline muted></video>
+  <canvas id="cv"></canvas>
+  <div id="hud" class="hide"><span id="score">0</span><span id="combo"></span></div>
+  <div id="taps" class="hide">
+    <button data-k="a">あ</button><button data-k="i">い</button><button data-k="u">う</button><button data-k="be">べー</button>
+  </div>
+  <div id="dbg" class="hide"></div>
+
+  <section id="title" class="screen">
+    <h1>あいうべ<br>リズム</h1>
+    <p class="sub">おくちの かたちで ドンドン たたこう！</p>
+    <svg id="critters" viewBox="0 0 360 110"></svg>
+    <button class="big" id="go">はじめる</button>
+    <div class="row seg" id="speed"><button data-v="slow" class="on">ゆっくり</button><button data-v="norm">ふつう</button></div>
+    <div class="row">
+      <button class="small" id="openZukan">ずかん</button>
+      <button class="small" id="tapMode">ボタンであそぶ</button>
+    </div>
+    <div class="row seg" id="opts">
+      <button id="beBtn">べーはボタンでもOK</button>
+      <button id="dbgBtn">はんていを見る</button>
+    </div>
+    <p class="note" id="streak"></p>
+    <p class="note">カメラの映像は このスマホの中だけで使い、どこにも送りません。</p>
+  </section>
+
+  <section id="loading" class="screen hide"><p class="sub" id="loadMsg">じゅんび中…</p></section>
+
+  <section id="result" class="screen hide">
+    <h2 id="resTitle">クリア！</h2>
+    <div id="stars"></div>
+    <p class="sub" id="resDetail"></p>
+    <p id="newfriend"></p>
+    <svg id="resCritters" viewBox="0 0 360 110" style="width:min(360px,90vw);height:110px"></svg>
+    <div class="row"><button class="big" id="again">もういっかい</button></div>
+    <div class="row"><button class="small" id="toTitle">タイトルへ</button><button class="small" id="toZukan">ずかん</button></div>
+  </section>
+
+  <section id="zukan" class="screen hide">
+    <h1 style="font-size:36px">なかま ずかん</h1>
+    <div class="grid" id="zgrid"></div>
+    <button class="small" id="zBack">もどる</button>
+  </section>
+</div>
+
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d'), vid = $('#vid');
+
+/* ---------- キャラ（仮） ---------- */
+const CR = {
+  a:  {name:'ワニの アーゴ',  move:'「あー」で なかまに', col:'#3fbf6b', dark:'#1f7a40', label:'あー'},
+  i:  {name:'イルカの イルル', move:'「いー」で なかまに', col:'#4aa8f5', dark:'#1d5fa0', label:'いー'},
+  u:  {name:'タコの ウータ',   move:'「うー」で なかまに', col:'#ff7f8e', dark:'#c2415a', label:'うー'},
+  be: {name:'カエルの ベロッパ', move:'「べー」で なかまに', col:'#a6d84a', dark:'#5f8f1a', label:'べー'},
+};
+const LOCKED = ['フグ','ペンギン','カバ','リス','ゾウ','クジラ'];
+const KEYS = ['a','i','u','be'];
+
+function critterSVG(k, x, y, r){
+  const c = CR[k];
+  let mouth = '';
+  if(k==='a') mouth = `<ellipse cx="${x}" cy="${y+r*.35}" rx="${r*.5}" ry="${r*.38}" fill="#5a1020"/><path d="M${x-r*.38} ${y+r*.08} l${r*.12} ${r*.14} l${r*.12} -${r*.14} l${r*.12} ${r*.14} l${r*.12} -${r*.14} l${r*.14} ${r*.14}" fill="#fff"/>`;
+  if(k==='i') mouth = `<path d="M${x-r*.5} ${y+r*.25} Q${x} ${y+r*.6} ${x+r*.5} ${y+r*.25}" stroke="#13263a" stroke-width="${r*.12}" fill="#fff" stroke-linecap="round"/>`;
+  if(k==='u') mouth = `<circle cx="${x}" cy="${y+r*.38}" r="${r*.15}" fill="#5a1020" stroke="${c.dark}" stroke-width="${r*.08}"/>` +
+     [-.6,-.2,.2,.6].map(d=>`<ellipse cx="${x+r*d}" cy="${y+r*.95}" rx="${r*.16}" ry="${r*.22}" fill="${c.col}"/>`).join('');
+  if(k==='be') mouth = `<path d="M${x-r*.4} ${y+r*.28} Q${x} ${y+r*.4} ${x+r*.4} ${y+r*.28}" stroke="#13263a" stroke-width="${r*.08}" fill="none"/><path d="M${x-r*.16} ${y+r*.3} h${r*.32} v${r*.35} a${r*.16} ${r*.16} 0 0 1 -${r*.32} 0z" fill="#ff4d6d"/>`;
+  return `<g><ellipse cx="${x}" cy="${y+r*.92}" rx="${r*.8}" ry="${r*.14}" fill="rgba(0,0,0,.2)"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="${c.col}"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c.dark}" stroke-width="${r*.08}"/>
+    <ellipse cx="${x-r*.25}" cy="${y-r*.45}" rx="${r*.32}" ry="${r*.18}" fill="rgba(255,255,255,.35)"/>
+    <circle cx="${x-r*.35}" cy="${y-r*.15}" r="${r*.2}" fill="#fff"/><circle cx="${x+r*.35}" cy="${y-r*.15}" r="${r*.2}" fill="#fff"/>
+    <circle cx="${x-r*.32}" cy="${y-r*.12}" r="${r*.1}" fill="#13263a"/><circle cx="${x+r*.38}" cy="${y-r*.12}" r="${r*.1}" fill="#13263a"/>
+    ${mouth}</g>`;
+}
+// SVGを画像化してキャンバスに描く
+const IMG = {};
+for(const k of KEYS){
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 130">${critterSVG(k,60,55,46)}</svg>`;
+  const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); IMG[k] = im;
+}
+$('#critters').innerHTML = KEYS.map((k,n)=>critterSVG(k, 50+n*87, 48, 34)).join('');
+
+/* ---------- 保存（このスマホの中だけ） ---------- */
+let save = {got:{}, days:[], best:0};
+try{ save = Object.assign(save, JSON.parse(localStorage.getItem('aiube-save')||'{}')); }catch(e){}
+const store = () => { try{ localStorage.setItem('aiube-save', JSON.stringify(save)); }catch(e){} };
+const today = () => { const d=new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+function streak(){
+  let n=0; const d=new Date();
+  for(;;){ const s=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; if(save.days.includes(s)){n++; d.setDate(d.getDate()-1);} else break; }
+  return n;
+}
+function showStreak(){ const n=streak(); $('#streak').textContent = n ? `れんぞく ${n}日め！ きょうも やろう` : 'まいにち やると れんぞく記録が のびるよ'; }
+showStreak();
+
+/* ---------- 設定 ---------- */
+let speed='slow', beTap=false, dbgOn=false, tapOnly=false;
+document.querySelectorAll('#speed button').forEach(b=>b.onclick=()=>{speed=b.dataset.v;document.querySelectorAll('#speed button').forEach(x=>x.classList.toggle('on',x===b));});
+$('#beBtn').onclick=()=>{beTap=!beTap;$('#beBtn').classList.toggle('on',beTap);};
+$('#dbgBtn').onclick=()=>{dbgOn=!dbgOn;$('#dbgBtn').classList.toggle('on',dbgOn);};
+
+/* ---------- 顔の判定（MediaPipe） ---------- */
+let landmarker=null, camOK=false, bs={}, shape=null, face=null, lastVT=-1;
+async function initFace(){
+  $('#loadMsg').textContent='カメラと かおの しくみを じゅんび中…';
+  const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  vid.srcObject = stream; await vid.play();
+  const V = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+  const files = await V.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  const opt = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+  try{ landmarker = await V.FaceLandmarker.createFromOptions(files, opt('GPU')); }
+  catch(e){ landmarker = await V.FaceLandmarker.createFromOptions(files, opt('CPU')); }
+  camOK = true;
+}
+function classify(b){
+  const jaw=b.jawOpen||0, sm=((b.mouthSmileLeft||0)+(b.mouthSmileRight||0))/2,
+        st=((b.mouthStretchLeft||0)+(b.mouthStretchRight||0))/2, pk=b.mouthPucker||0, fn=b.mouthFunnel||0, tg=b.tongueOut||0;
+  if(tg>0.3) return 'be';
+  if((pk>0.55 || (pk>0.35 && fn>0.2)) && jaw<0.45) return 'u';
+  if(jaw>0.45) return 'a';
+  if((sm>0.35 || st>0.3) && jaw<0.35) return 'i';
+  return null;
+}
+function detect(){
+  if(!camOK || vid.readyState<2 || vid.currentTime===lastVT) return;
+  lastVT = vid.currentTime;
+  const r = landmarker.detectForVideo(vid, performance.now());
+  if(r.faceBlendshapes && r.faceBlendshapes[0]){
+    bs = {}; for(const c of r.faceBlendshapes[0].categories) bs[c.categoryName]=c.score;
+    face = r.faceLandmarks[0]; shape = classify(bs);
+  } else { face=null; shape=null; bs={}; }
+}
+
+/* ---------- 音（その場で鳴らす） ---------- */
+let ac=null;
+function tone(f, t, dur, type='sine', vol=.2){
+  const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur+.02);
+}
+function kick(t){ const o=ac.createOscillator(),g=ac.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+.15); g.gain.setValueAtTime(.6,t); g.gain.exponentialRampToValueAtTime(.001,t+.2); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+.22); }
+function hat(t){ const n=ac.createBufferSource(), b=ac.createBuffer(1,ac.sampleRate*.05,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length); n.buffer=b; const g=ac.createGain(); g.gain.value=.08; const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=6000; n.connect(hp).connect(g).connect(ac.destination); n.start(t); }
+const MEL=[523,587,659,784,880,784,659,587];
+const sfx = {hit:()=>{tone(1046,ac.currentTime,.12,'triangle',.25);tone(1568,ac.currentTime+.05,.15,'triangle',.18);}, miss:()=>tone(180,ac.currentTime,.18,'square',.08)};
+
+/* ---------- ゲーム ---------- */
+let notes=[], beat=0, t0=0, songEnd=0, playing=false, score=0, combo=0, maxCombo=0, pops=[], nextSched=0, schedBeat=0, tapShape=null, tapUntil=0;
+const LEAD=2.6, WIN_EARLY=.35, WIN_LATE=.45;
+function buildSong(){
+  const bpm = speed==='slow'?84:104, b=60/bpm, every = speed==='slow'?2:2;
+  beat=b; notes=[];
+  const start = 4*b;
+  const order=[]; for(let r=0;r<6;r++) order.push(...KEYS);
+  order.forEach((k,n)=>notes.push({k, t:start+n*every*b, done:false, res:null}));
+  songEnd = notes[notes.length-1].t + 4*b;
+}
+function scheduleMusic(){
+  while(nextSched < ac.currentTime + .3){
+    const t = nextSched;
+    if(t - t0 < songEnd){
+      kick(t); hat(t+beat/2);
+      if(schedBeat%2===0) tone(MEL[(schedBeat/2)%MEL.length]/2, t, beat*1.6, 'triangle', .07);
+      tone(MEL[(schedBeat*3)%MEL.length], t+beat/2, beat*.4, 'sine', .04);
+    }
+    nextSched += beat; schedBeat++;
+  }
+}
+async function start(){
+  if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)();
+  await ac.resume();
+  if(!tapOnly && !camOK){
+    show('loading');
+    try{ await initFace(); }
+    catch(e){ tapOnly=true; alertBox('カメラが つかえなかったので ボタンで あそびます'); await wait(1600); }
+  }
+  buildSong(); score=0; combo=0; maxCombo=0; pops=[];
+  t0 = ac.currentTime + .4; nextSched=t0; schedBeat=0; playing=true;
+  show(null);
+  $('#hud').classList.remove('hide');
+  $('#taps').classList.toggle('hide', !(tapOnly||beTap));
+  document.querySelectorAll('#taps button').forEach(b=>b.classList.toggle('hide', !tapOnly && b.dataset.k!=='be'));
+  $('#dbg').classList.toggle('hide', !dbgOn || tapOnly);
+}
+function judge(now, cur){
+  for(const n of notes){
+    if(n.done) continue;
+    const dt = now - n.t;
+    if(dt < -WIN_EARLY) break;
+    if(dt > WIN_LATE){ n.done=true; n.res='miss'; combo=0; pops.push({txt:'ミス',t:now,col:'#9fb3c8'}); sfx.miss(); continue; }
+    if(cur===n.k){
+      n.done=true; const p = Math.abs(dt)<.18;
+      n.res = p?'perfect':'good'; combo++; maxCombo=Math.max(maxCombo,combo);
+      score += (p?100:60) + combo*5;
+      pops.push({txt:p?'パーフェクト！':'グッド！',t:now,col:p?'#ffd23f':'#7ee0a1',k:n.k}); sfx.hit();
+    }
+    break; // いちばん手前の音符だけ判定
+  }
+}
+function finish(){
+  playing=false; $('#hud').classList.add('hide'); $('#taps').classList.add('hide'); $('#dbg').classList.add('hide');
+  const hits = notes.filter(n=>n.res!=='miss').length, rate = hits/notes.length;
+  const st = rate>=.9?3:rate>=.6?2:rate>=.3?1:0;
+  $('#resTitle').textContent = st? 'クリア！':'おしい！';
+  $('#stars').textContent = '★'.repeat(st)+'☆'.repeat(3-st);
+  $('#resDetail').textContent = `${hits} / ${notes.length} こ せいこう　さいだいコンボ ${maxCombo}　スコア ${score}`;
+  const fresh=[];
+  for(const k of KEYS){
+    const mine=notes.filter(n=>n.k===k), ok=mine.filter(n=>n.res!=='miss').length/mine.length;
+    if(ok>=.7 && !save.got[k]){ save.got[k]=today(); fresh.push(k); }
+  }
+  if(st>0 && !save.days.includes(today())) save.days.push(today());
+  save.best=Math.max(save.best,score); store(); showStreak();
+  $('#newfriend').textContent = fresh.length ? fresh.map(k=>CR[k].name).join('・')+' が なかまになった！' : (st? `れんぞく ${streak()}日め！`:'つぎは もっと できるよ！');
+  $('#resCritters').innerHTML = (fresh.length?fresh:KEYS.filter(k=>save.got[k])).map((k,n,arr)=>critterSVG(k, 180+(n-(arr.length-1)/2)*87, 48, 34)).join('');
+  show('result');
+}
+
+/* ---------- 描画 ---------- */
+function fit(){ const d=Math.min(devicePixelRatio||1,2); cv.width=innerWidth*d; cv.height=innerHeight*d; ctx.setTransform(d,0,0,d,0,0); }
+addEventListener('resize',fit); fit();
+function drawVideo(W,H){
+  if(!camOK || tapOnly){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#1a6aa5'); g.addColorStop(1,'#0b3d63'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); return null; }
+  const vw=vid.videoWidth, vh=vid.videoHeight, s=Math.max(W/vw,H/vh), dw=vw*s, dh=vh*s, ox=(W-dw)/2, oy=(H-dh)/2;
+  ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(vid, W-ox-dw, oy, dw, dh); ctx.restore();
+  ctx.fillStyle='rgba(11,61,99,.25)'; ctx.fillRect(0,0,W,H);
+  return (p)=>({x: W-(ox+p.x*dw), y: oy+p.y*dh}); // 鏡うつし
+}
+function crown(map){
+  if(!face||!map) return;
+  const top=map(face[10]), l=map(face[234]), r=map(face[454]);
+  const w=Math.hypot(r.x-l.x,r.y-l.y)*.7, x=top.x, y=top.y-w*.15;
+  ctx.save(); ctx.translate(x,y); ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#c2410c'; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(-w/2,0); ctx.lineTo(-w/2,-w*.35); ctx.lineTo(-w/4,-w*.15); ctx.lineTo(0,-w*.45); ctx.lineTo(w/4,-w*.15); ctx.lineTo(w/2,-w*.35); ctx.lineTo(w/2,0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#ff6b8b'; ctx.beginPath(); ctx.arc(0,-w*.45,w*.06,0,7); ctx.fill(); ctx.restore();
+}
+function frame(){
+  requestAnimationFrame(frame);
+  const W=innerWidth, H=innerHeight;
+  detect();
+  if(!playing){ return; }
+  const now = ac.currentTime - t0;
+  scheduleMusic();
+  const map = drawVideo(W,H);
+  crown(map);
+  const cur = (tapUntil>performance.now()? tapShape : null) || (tapOnly? null : shape);
+  judge(now, cur);
+  // レーン
+  const ly = Math.max(70, H*.17) + 30, hx = Math.min(W*.22, 110), R = Math.min(42, W*.11);
+  ctx.fillStyle='rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(8, ly-R-12, W-16, (R+12)*2, R+12); ctx.fill();
+  const pulse = 1 + .08*Math.max(0, 1 - ((now % beat)+beat)%beat/ (beat*.3));
+  ctx.strokeStyle='#fff'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(hx,ly,R*1.08*pulse,0,7); ctx.stroke();
+  for(const n of notes){
+    if(n.done && n.res!=='miss') continue;
+    const x = hx + (n.t-now)/LEAD*(W-hx+R);
+    if(x > W+R*2 || x < -R*2) continue;
+    ctx.globalAlpha = n.res==='miss'?.35:1;
+    ctx.drawImage(IMG[n.k], x-R*1.1, ly-R*1.05, R*2.2, R*2.4);
+    ctx.globalAlpha=1;
+  }
+  // つぎの口のかたち（大きく）
+  const nx = notes.find(n=>!n.done);
+  if(nx && nx.t-now < LEAD){
+    ctx.font=`800 ${Math.min(64,W*.16)}px "M PLUS Rounded 1c"`; ctx.textAlign='center';
+    ctx.lineWidth=8; ctx.strokeStyle=CR[nx.k].dark; ctx.strokeText(CR[nx.k].label, W/2, ly+R+80);
+    ctx.fillStyle='#fff'; ctx.fillText(CR[nx.k].label, W/2, ly+R+80);
+  }
+  // 今の口（小さく）
+  if(!tapOnly){ ctx.font='800 18px "M PLUS Rounded 1c"'; ctx.textAlign='left'; ctx.fillStyle='#fff';
+    ctx.fillText(face? `いまの おくち：${cur?CR[cur].label:'…'}` : 'かおを うつしてね', 14, H-(beTap?100:30)); }
+  // ひょうか
+  pops = pops.filter(p=>now-p.t<.7);
+  for(const p of pops){ const a=1-(now-p.t)/.7; ctx.globalAlpha=a; ctx.font=`800 ${Math.min(40,W*.1)}px "M PLUS Rounded 1c"`; ctx.textAlign='center';
+    ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.strokeText(p.txt, hx+R*2.4, ly-R-24-(1-a)*20); ctx.fillStyle=p.col; ctx.fillText(p.txt, hx+R*2.4, ly-R-24-(1-a)*20); ctx.globalAlpha=1; }
+  $('#score').textContent = score; $('#combo').textContent = combo>1? `${combo} コンボ`:'';
+  if(dbgOn && !tapOnly){
+    const rows=[['あ（口の開き）',bs.jawOpen],['い（横に引く）',Math.max(((bs.mouthSmileLeft||0)+(bs.mouthSmileRight||0))/2,((bs.mouthStretchLeft||0)+(bs.mouthStretchRight||0))/2)],['う（すぼめる）',bs.mouthPucker],['べー（舌）',bs.tongueOut]];
+    $('#dbg').innerHTML = rows.map(([l,v])=>`${l} ${((v||0)*100|0)}<div class="b"><i style="width:${Math.min(100,(v||0)*100)}%"></i></div>`).join('') + `はんてい：${shape?CR[shape].label:'なし'}`;
+  }
+  if(now > songEnd) finish();
+}
+requestAnimationFrame(frame);
+
+/* ---------- 画面 ---------- */
+function show(id){ for(const s of ['title','loading','result','zukan']) $('#'+s).classList.toggle('hide', s!==id); }
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+function alertBox(m){ show('loading'); $('#loadMsg').textContent=m; }
+function zukan(){
+  $('#zgrid').innerHTML = KEYS.map(k=>{
+    const g=save.got[k];
+    return `<div class="card ${g?'':'lock'}"><svg viewBox="0 0 120 120">${g?critterSVG(k,60,52,40):`<circle cx="60" cy="52" r="40" fill="rgba(255,255,255,.2)"/><text x="60" y="66" text-anchor="middle" font-size="40" fill="#fff">？</text>`}</svg><b>${g?CR[k].name:'？？？'}</b><span>${CR[k].move}</span></div>`;
+  }).join('') + LOCKED.map(n=>`<div class="card lock"><svg viewBox="0 0 120 120"><circle cx="60" cy="52" r="40" fill="rgba(255,255,255,.2)"/><text x="60" y="66" text-anchor="middle" font-size="40" fill="#fff">？</text></svg><b>？？？</b><span>こんど とうじょう</span></div>`).join('');
+  show('zukan');
+}
+$('#go').onclick=()=>{ tapOnly=false; start(); };
+$('#tapMode').onclick=()=>{ tapOnly=true; start(); };
+$('#again').onclick=()=>start();
+$('#toTitle').onclick=()=>show('title');
+$('#openZukan').onclick=zukan; $('#toZukan').onclick=zukan; $('#zBack').onclick=()=>show('title');
+document.querySelectorAll('#taps button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault(); tapShape=b.dataset.k; tapUntil=performance.now()+180;}));
+}
+</script>
+</body>
+</html>
